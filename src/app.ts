@@ -5,6 +5,7 @@ const express = require("express");
 const cors = require("cors");
 const contentScheduleRoutes = require("./routes/content-schedule.routes");
 const socialLiveFeedRoutes = require("./routes/social-live-feed.routes");
+const examPaperRoutes = require("./routes/exam-paper.routes");
 const authRoutes = require("./routes/auth.routes");
 const connectDB = require("./config/db");
 const { startDashboardUserCron } = require("./jobs/dashboard-user.cron");
@@ -48,6 +49,7 @@ app.use("/api/events", eventRoutes);
 app.use("/api/contacts", contactRoutes);
 app.use("/api/content-schedules", contentScheduleRoutes);
 app.use("/api/social-live-feeds", socialLiveFeedRoutes);
+app.use("/api/exam-papers", examPaperRoutes);
 app.use("/api/auth", authRoutes);
 
 const startServer = async () => {
