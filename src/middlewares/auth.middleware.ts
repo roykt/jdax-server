@@ -3,6 +3,7 @@ import jwt, { type JwtPayload } from "jsonwebtoken";
 
 interface AuthenticatedRequest extends Request {
   userId?: string;
+  headers: Request["headers"] & { cookie?: string };
 }
 
 const authenticate = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
