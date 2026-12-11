@@ -6,8 +6,11 @@ interface AuthenticatedRequest extends Request {
 }
 
 const authenticate = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-  const authorization = req.headers.authorization;
-  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : null;
+  const token = req.headers.cookie
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("jdax_admin_session="))
+    ?.slice("jdax_admin_session=".length);
   const secret = process.env.JWT_SECRET;
 
   if (!token || !secret) {

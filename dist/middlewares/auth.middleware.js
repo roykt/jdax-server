@@ -4,8 +4,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const authenticate = (req, res, next) => {
-    const authorization = req.headers.authorization;
-    const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : null;
+    const token = req.headers.cookie
+        ?.split(";")
+        .map((part) => part.trim())
+        .find((part) => part.startsWith("jdax_admin_session="))
+        ?.slice("jdax_admin_session=".length);
     const secret = process.env.JWT_SECRET;
     if (!token || !secret) {
         return res.status(401).send({ success: false, message: "Authentication required.", data: null });
