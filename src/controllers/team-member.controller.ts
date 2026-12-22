@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 
 const service = require("../services/team-member.service");
 type AppError = Error & { statusCode?: number };
+type UploadRequest = Request & { file?: any };
 
 const sendError = (res: Response, error: AppError) =>
   res.status(error.statusCode || 500).send({
@@ -10,9 +11,9 @@ const sendError = (res: Response, error: AppError) =>
     data: null,
   });
 
-const createTeamMember = async (req: Request, res: Response) => {
+const createTeamMember = async (req: UploadRequest, res: Response) => {
   try {
-    const data = await service.create(req.body);
+    const data = await service.create(req.body, req.file);
     return res.status(201).send({ success: true, message: "Team member created.", data });
   } catch (error) {
     return sendError(res, error as AppError);
@@ -39,9 +40,9 @@ const getTeamMember = async (req: Request, res: Response) => {
     return sendError(res, error as AppError);
   }
 };
-const updateTeamMember = async (req: Request, res: Response) => {
+const updateTeamMember = async (req: UploadRequest, res: Response) => {
   try {
-    const data = await service.update({ ...req.body, _id: req.params.id });
+    const data = await service.update({ ...req.body, _id: req.params.id }, req.file);
     if (!data) return res.status(404).send({ success: false, message: "Team member not found.", data: null });
     return res.send({ success: true, message: "Team member updated.", data });
   } catch (error) {

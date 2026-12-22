@@ -1,4 +1,6 @@
+const { PutObjectCommand, S3Client } = require("@aws-sdk/client-s3");
 const sharp = require("sharp");
+const { randomUUID } = require("crypto");
 
 type StatusError = Error & { statusCode: number };
 
@@ -6,25 +8,17 @@ const fail = (message: string, statusCode = 500): StatusError =>
   Object.assign(new Error(message), { statusCode });
 
 const getConfig = () => {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const apiToken = process.env.CLOUDFLARE_IMAGES_API_TOKEN?.trim();
-
-  if (!accountId || !apiToken) {
-    throw fail(
-      "Cloudflare Images is not configured. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_IMAGES_API_TOKEN.",
-      503,
-    );
-  }
-
-  return { accountId, apiToken };
+  const region = process.env.AWS_REGION?.trim();
+  const bucket = process.env.AWS_S3_BUCKET?.trim();
+  if (!region || !bucket) throw fail("S3 is not configured. Set AWS_REGION and AWS_S3_BUCKET.", 503);
+  return { region, bucket, publicBaseUrl: process.env.AWS_S3_PUBLIC_BASE_URL?.trim().replace(/\/$/, "") };
 };
 
 /** Convert source files before storage so neither the database nor CDN needs originals. */
-const upload = async (file: { buffer: Buffer; mimetype: string; originalname: string }) => {
+const upload = async (file: { buffer: Buffer; mimetype: string }, folder = "uploads") => {
   if (!file) throw fail("image is required.", 400);
   if (!file.mimetype.startsWith("image/")) throw fail("Only image files are allowed.", 400);
 
-  const { accountId, apiToken } = getConfig();
   let optimised: Buffer;
   try {
     optimised = await sharp(file.buffer, { failOn: "error", limitInputPixels: 40_000_000 })
@@ -36,34 +30,26 @@ const upload = async (file: { buffer: Buffer; mimetype: string; originalname: st
     throw fail("The uploaded file is not a valid image.", 400);
   }
 
-  const form = new FormData();
-  form.append("file", new Blob([optimised as any], { type: "image/webp" }), "image.webp");
-  form.append("metadata", JSON.stringify({ source: "jdax-server" }));
-
-  let response: Response;
+  const { region, bucket, publicBaseUrl } = getConfig();
+  const key = `${folder}/${new Date().getUTCFullYear()}/${String(new Date().getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.webp`;
   try {
-    response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/images/v1`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiToken}` },
-      body: form,
-    });
+    await new S3Client({ region }).send(new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: optimised,
+      ContentType: "image/webp",
+      CacheControl: "public, max-age=31536000, immutable",
+    }));
   } catch {
-    throw fail("Could not reach Cloudflare Images.", 502);
+    throw fail("Could not upload the image to S3.", 502);
   }
-
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload?.success) {
-    const message = payload?.errors?.[0]?.message || "Cloudflare Images rejected the upload.";
-    throw fail(message, 502);
-  }
-
-  const variants: string[] = payload.result?.variants || [];
-  const preferredVariant = process.env.CLOUDFLARE_IMAGES_VARIANT?.trim() || "public";
-  const url = variants.find((variant) => variant.endsWith(`/${preferredVariant}`)) || variants[0];
-  if (!url) throw fail("Cloudflare Images returned no delivery URL.", 502);
+  const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+  const url = publicBaseUrl
+    ? `${publicBaseUrl}/${encodedKey}`
+    : `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`;
 
   return {
-    id: payload.result.id as string,
+    key,
     url,
     bytes: optimised.length,
     mimeType: "image/webp",

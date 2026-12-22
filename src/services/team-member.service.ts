@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { TeamMember, TEAM_MEMBER_TYPES } = require("../models/team-member.model");
+const imageUploadService = require("./image-upload.service");
 
 type TeamMemberPayload = {
   _id?: string;
@@ -41,7 +42,11 @@ const ensureId = (id: string) => {
   if (!mongoose.isValidObjectId(id)) throw invalid("Invalid team member id.");
 };
 
-const create = (body: TeamMemberPayload) => TeamMember.create(normalise(body));
+const create = async (body: TeamMemberPayload, file?: any) => {
+  const data = normalise(file ? { ...body, image: "pending-upload" } : body);
+  if (file) data.image = (await imageUploadService.upload(file, "team-members")).url;
+  return TeamMember.create(data);
+};
 const getAll = (type?: string) => {
   const normalisedType = type === undefined ? undefined : normaliseType(type);
   if (normalisedType !== undefined && !TEAM_MEMBER_TYPES.includes(normalisedType)) {
@@ -53,14 +58,16 @@ const getById = (id: string) => {
   ensureId(id);
   return TeamMember.findById(id);
 };
-const update = async (body: TeamMemberPayload) => {
+const update = async (body: TeamMemberPayload, file?: any) => {
   if (!body._id) throw invalid("_id is required.");
   ensureId(body._id);
   const current = await TeamMember.findById(body._id);
   if (!current) return null;
+  const data = normalise(file ? { ...body, image: "pending-upload" } : body, current);
+  if (file) data.image = (await imageUploadService.upload(file, "team-members")).url;
   return TeamMember.findByIdAndUpdate(
     body._id,
-    { $set: normalise(body, current) },
+    { $set: data },
     { new: true, runValidators: true },
   );
 };

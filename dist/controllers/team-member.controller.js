@@ -7,7 +7,7 @@ const sendError = (res, error) => res.status(error.statusCode || 500).send({
 });
 const createTeamMember = async (req, res) => {
     try {
-        const data = await service.create(req.body);
+        const data = await service.create(req.body, req.file);
         return res.status(201).send({ success: true, message: "Team member created.", data });
     }
     catch (error) {
@@ -40,7 +40,7 @@ const getTeamMember = async (req, res) => {
 };
 const updateTeamMember = async (req, res) => {
     try {
-        const data = await service.update({ ...req.body, _id: req.params.id });
+        const data = await service.update({ ...req.body, _id: req.params.id }, req.file);
         if (!data)
             return res.status(404).send({ success: false, message: "Team member not found.", data: null });
         return res.send({ success: true, message: "Team member updated.", data });
