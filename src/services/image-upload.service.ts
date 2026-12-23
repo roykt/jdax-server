@@ -56,4 +56,27 @@ const upload = async (file: { buffer: Buffer; mimetype: string }, folder = "uplo
   };
 };
 
-module.exports = { upload };
+const uploadPdf = async (file: { buffer: Buffer; mimetype: string }, folder = "current-affairs") => {
+  if (!file || file.mimetype !== "application/pdf") throw fail("Only PDF files are allowed.", 400);
+  if (!file.buffer.subarray(0, 4).equals(Buffer.from("%PDF"))) throw fail("The uploaded file is not a valid PDF.", 400);
+
+  const { region, bucket, publicBaseUrl } = getConfig();
+  const key = `${folder}/${new Date().getUTCFullYear()}/${String(new Date().getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.pdf`;
+  try {
+    await new S3Client({ region }).send(new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: file.buffer,
+      ContentType: "application/pdf",
+      ContentDisposition: "inline",
+      CacheControl: "public, max-age=31536000, immutable",
+    }));
+  } catch {
+    throw fail("Could not upload the PDF to S3.", 502);
+  }
+  const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+  const url = publicBaseUrl ? `${publicBaseUrl}/${encodedKey}` : `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`;
+  return { key, url, bytes: file.buffer.length, mimeType: "application/pdf" };
+};
+
+module.exports = { upload, uploadPdf };

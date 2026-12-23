@@ -8,6 +8,7 @@ const socialLiveFeedRoutes = require("./routes/social-live-feed.routes");
 const examPaperRoutes = require("./routes/exam-paper.routes");
 const teamMemberRoutes = require("./routes/team-member.routes");
 const imageUploadRoutes = require("./routes/image-upload.routes");
+const currentAffairRoutes = require("./routes/current-affair.routes");
 const authRoutes = require("./routes/auth.routes");
 const connectDB = require("./config/db");
 const { startDashboardUserCron } = require("./jobs/dashboard-user.cron");
@@ -54,6 +55,7 @@ app.use("/api/social-live-feeds", socialLiveFeedRoutes);
 app.use("/api/exam-papers", examPaperRoutes);
 app.use("/api/team-members", teamMemberRoutes);
 app.use("/api/uploads", imageUploadRoutes);
+app.use("/api/current-affairs", currentAffairRoutes);
 app.use("/api/auth", authRoutes);
 
 const startServer = async () => {
