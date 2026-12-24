@@ -13,6 +13,7 @@ const normaliseType = (type) => {
 };
 const normalise = (payload, current = {}) => {
     const title = String(payload.title ?? current.title ?? "").trim();
+    const role = String(payload.role ?? current.role ?? "").trim();
     const description = String(payload.description ?? current.description ?? "").trim();
     const image = String(payload.image ?? current.image ?? "").trim();
     const type = normaliseType(payload.type ?? current.type);
@@ -25,7 +26,7 @@ const normalise = (payload, current = {}) => {
     if (!TEAM_MEMBER_TYPES.includes(type)) {
         throw invalid(`type must be one of: ${TEAM_MEMBER_TYPES.join(", ")}`);
     }
-    return { title, description, image, type };
+    return { title, role, description, image, type };
 };
 const ensureId = (id) => {
     if (!mongoose.isValidObjectId(id))

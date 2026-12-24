@@ -5,6 +5,7 @@ const TEAM_MEMBER_TYPES = ["management", "council", "consultative", "core-commit
 const teamMemberSchema = new Schema(
   {
     title: { type: String, required: true, trim: true },
+    role: { type: String, trim: true, default: "" },
     description: { type: String, required: true, trim: true },
     image: { type: String, required: true, trim: true },
     type: {

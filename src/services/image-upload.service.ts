@@ -23,30 +23,36 @@ const getConfig = () => {
   return { region, bucket, publicBaseUrl: process.env.AWS_S3_PUBLIC_BASE_URL?.trim().replace(/\/$/, "") };
 };
 
-/** Convert source files before storage so neither the database nor CDN needs originals. */
+/** Resize images and store them as JPEG or PNG. */
 const upload = async (file: { buffer: Buffer; mimetype: string }, folder = "uploads") => {
   if (!file) throw fail("image is required.", 400);
   if (!file.mimetype.startsWith("image/")) throw fail("Only image files are allowed.", 400);
 
   let optimised: Buffer;
+  let mimeType: string;
+  let extension: string;
   try {
-    optimised = await sharp(file.buffer, { failOn: "error", limitInputPixels: 40_000_000 })
+    const image = sharp(file.buffer, { failOn: "error", limitInputPixels: 40_000_000 });
+    const metadata = await image.metadata();
+    const isJpeg = metadata.format === "jpeg";
+    mimeType = isJpeg ? "image/jpeg" : "image/png";
+    extension = isJpeg ? "jpg" : "png";
+    const resized = image
       .rotate()
-      .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 82, effort: 4 })
-      .toBuffer();
+      .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true });
+    optimised = await (isJpeg ? resized.jpeg({ quality: 82 }) : resized.png()).toBuffer();
   } catch {
     throw fail("The uploaded file is not a valid image.", 400);
   }
 
   const { region, bucket, publicBaseUrl } = getConfig();
-  const key = `${folder}/${new Date().getUTCFullYear()}/${String(new Date().getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.webp`;
+  const key = `${folder}/${new Date().getUTCFullYear()}/${String(new Date().getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.${extension}`;
   try {
     await createS3Client(region).send(new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       Body: optimised,
-      ContentType: "image/webp",
+      ContentType: mimeType,
       CacheControl: "public, max-age=31536000, immutable",
     }));
   } catch {
@@ -61,7 +67,7 @@ const upload = async (file: { buffer: Buffer; mimetype: string }, folder = "uplo
     key,
     url,
     bytes: optimised.length,
-    mimeType: "image/webp",
+    mimeType,
   };
 };
 
