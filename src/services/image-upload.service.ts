@@ -7,6 +7,15 @@ type StatusError = Error & { statusCode: number };
 const fail = (message: string, statusCode = 500): StatusError =>
   Object.assign(new Error(message), { statusCode });
 
+const createS3Client = (region: string) => {
+  const accessKeyId = process.env.AWS_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY?.trim();
+  return new S3Client({
+    region,
+    ...(accessKeyId && secretAccessKey ? { credentials: { accessKeyId, secretAccessKey } } : {}),
+  });
+};
+
 const getConfig = () => {
   const region = process.env.AWS_REGION?.trim();
   const bucket = process.env.AWS_S3_BUCKET?.trim();
@@ -33,7 +42,7 @@ const upload = async (file: { buffer: Buffer; mimetype: string }, folder = "uplo
   const { region, bucket, publicBaseUrl } = getConfig();
   const key = `${folder}/${new Date().getUTCFullYear()}/${String(new Date().getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.webp`;
   try {
-    await new S3Client({ region }).send(new PutObjectCommand({
+    await createS3Client(region).send(new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       Body: optimised,
@@ -63,7 +72,7 @@ const uploadPdf = async (file: { buffer: Buffer; mimetype: string }, folder = "c
   const { region, bucket, publicBaseUrl } = getConfig();
   const key = `${folder}/${new Date().getUTCFullYear()}/${String(new Date().getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.pdf`;
   try {
-    await new S3Client({ region }).send(new PutObjectCommand({
+    await createS3Client(region).send(new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       Body: file.buffer,
